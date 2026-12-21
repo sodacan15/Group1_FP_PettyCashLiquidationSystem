@@ -165,7 +165,7 @@ label [aria-hidden="true"] { color: var(--danger); }
 .btn:hover:not(:disabled) { border-color: #9aabc1; background: #f8fafc; }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn.primary { border-color: var(--brand); background: var(--brand); color: #fff; }
-.btn.primary:hover:not(:disabled) { border-color: var(--brand-dark); background: var(--brand-dark); }
+.btn.primary:hover:not(:disabled) { border-color: var(--brand-dark); background: var(--brand-dark); box-shadow: 0 4px 12px rgba(36, 87, 167, .16); }
 .btn.danger { border-color: #fecdca; background: #fff; color: var(--danger); }
 .btn.danger:hover:not(:disabled) { border-color: #fda29b; background: var(--danger-soft); }
 .btn.small { min-height: 2rem; padding: .28rem .58rem; font-size: .82rem; }

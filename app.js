@@ -88,6 +88,14 @@ const catOpts = () => state.categories.map((c) => ({ value: c.id, label: c.name 
 const qs = (o) => { const p = new URLSearchParams(Object.entries(o).filter(([, v]) => v)); return p.toString() ? '?' + p : ''; };
 
 async function render() {
+  const viewTitles = {
+    dashboard: 'Dashboard',
+    advances: 'Cash Advances',
+    liquidations: 'Liquidations',
+    departments: 'Departments',
+    categories: 'Categories'
+  };
+  document.title = `${viewTitles[state.view] || 'Dashboard'} | Petty Cash & Expense Liquidation`;
   document.querySelectorAll('#nav button').forEach((b) => {
     const active = b.dataset.view === state.view;
     b.classList.toggle('active', active);
@@ -248,8 +256,12 @@ function showApp(user) { $('#login-view').classList.add('hidden'); $('#app-view'
 $('#login-form').onsubmit = async (e) => {
   e.preventDefault();
   const f = e.target, box = $('#login-error'); box.classList.add('hidden');
+  const btn = f.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  btn.textContent = 'Logging in...';
   try { showApp(await api('POST', '/auth/login', { username: f.username.value, password: f.password.value })); f.reset(); }
   catch (err) { box.textContent = Object.values(err.fields || {})[0] || err.message; box.classList.remove('hidden'); }
+  finally { btn.disabled = false; btn.textContent = 'Log in'; }
 };
 $('#logout').onclick = async () => { await api('POST', '/auth/logout'); showLogin(); };
 $('#nav').onclick = (e) => { const b = e.target.closest('button'); if (b) { state.view = b.dataset.view; render(); } };
