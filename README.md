@@ -146,6 +146,7 @@ Full request/response reference: [`docs/API.md`](docs/API.md).
 | [`docs/API.md`](docs/API.md) | Complete REST API reference with examples and error codes |
 | [`docs/DATABASE.md`](docs/DATABASE.md) | Schema, relationships, derived values and status workflow |
 | [`docs/UI_GUIDE.md`](docs/UI_GUIDE.md) | Design system: palette, logo concept, components, accessibility |
+| [`csharp/README.md`](csharp/README.md) | C# (ASP.NET Core) backend serving the same API |
 | [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md) | Branching model and PR workflow |
 | [`docs/Group1_FP_PettyCashLiquidationSystem.docx`](docs/Group1_FP_PettyCashLiquidationSystem.docx) | Final project documentation + user manual |
 | [`AGENTS.md`](AGENTS.md) | Project notebook for AI coding agents |
