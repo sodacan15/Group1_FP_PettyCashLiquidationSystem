@@ -7,10 +7,13 @@ public static class Json
     /// <summary>Reads the request body as a JSON element; an empty body counts as {} and malformed JSON is 400 BAD_JSON.</summary>
     public static async Task<JsonElement> ReadBody(HttpContext ctx)
     {
-        if (ctx.Request.ContentLength is 0 or null) return default;
+        using var buffer = new MemoryStream();
+        await ctx.Request.Body.CopyToAsync(buffer);
+        if (buffer.Length == 0) return default;
+        buffer.Position = 0;
         try
         {
-            using var doc = await JsonDocument.ParseAsync(ctx.Request.Body);
+            using var doc = await JsonDocument.ParseAsync(buffer);
             return doc.RootElement.Clone();
         }
         catch (JsonException)

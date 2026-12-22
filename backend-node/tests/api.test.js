@@ -9,7 +9,7 @@ const { execFileSync } = require('child_process');
 const dbFile = path.join(os.tmpdir(), `pcl-test-${Date.now()}.db`);
 process.env.DB_PATH = dbFile;
 process.env.SESSION_SECRET = 'test';
-execFileSync('node', [path.join(__dirname, '..', 'db', 'init.js'), '--reset'], { env: process.env, stdio: 'ignore' });
+execFileSync('node', [path.join(__dirname, '..', 'init-db.js'), '--reset'], { env: process.env, stdio: 'ignore' });
 
 const { createApp } = require('../src/app');
 const { closeDb } = require('../src/db');

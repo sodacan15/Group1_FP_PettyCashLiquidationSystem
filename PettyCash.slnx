@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/backend-tests/">
+    <Project Path="backend-tests/PettyCash.Api.Tests.csproj" />
+  </Folder>
+  <Folder Name="/backend/">
+    <Project Path="backend/PettyCash.Api.csproj" />
+  </Folder>
+</Solution>

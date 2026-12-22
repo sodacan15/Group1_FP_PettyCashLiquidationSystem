@@ -12,32 +12,40 @@ The system is a classic three-tier web application:
 +------------------------------+-------------------------------+
                                | HTTP /api/*
 +------------------------------v-------------------------------+
-| Express 4 REST API                                           |
-|   src/app.js  -> routers -> services -> validation            |
-|   central error handler -> consistent JSON error envelope     |
+| ASP.NET Core REST API  (backend/)  - primary                  |
+|   Program.cs -> route groups -> AdvanceService -> validation   |
+|   central error handling -> consistent JSON error envelope     |
 +------------------------------+-------------------------------+
-                               | better-sqlite3 (sync SQL)
+                               | Microsoft.Data.Sqlite
 +------------------------------v-------------------------------+
 | SQLite 3 database file  (db/petty_cash.db, WAL mode, FKs ON)  |
 +--------------------------------------------------------------+
 ```
+
+A functionally equivalent Node.js/Express implementation lives in `backend-node/` and serves the
+same REST contract; the descriptions below apply to both unless noted.
 
 The backend and frontend are separate concerns: the API knows nothing about HTML, and the SPA
 contains no business rules - it only renders API data and re-fetches after every mutation.
 
 ## Backend layers
 
+C# (primary, `backend/`):
+
 | Layer | Files | Responsibility |
 |---|---|---|
-| Entry point | `server.js` | Starts the HTTP server, closes the server and DB on SIGINT/SIGTERM |
-| App factory | `src/app.js` | Express setup: JSON body limit, sessions, static files, route mounting, error handlers. Exported so tests can run it without a port. |
-| Config | `src/config.js` | Reads `.env` once into a plain object; resolves `dbPath` to an absolute path |
-| Connection | `src/db.js` | Lazy singleton `getDb()`; enables foreign keys and WAL; wraps open/schema failures in `AppError 503 DB_CONNECTION`; closes a partially opened handle on failure |
-| Errors | `src/errors.js` | `AppError(status, message, code, fields)` |
-| Validation | `src/validate.js` | `clean(body, rules)` (trim, type checks, per-field messages), `parseId`, strict ISO `isDate` |
-| Middleware | `src/middleware.js` | `requireAuth`, `notFound`, `errorHandler` (maps SQLite constraint errors to friendly 409/400, never double-sends) |
-| Services | `src/services/advanceService.js` | Advance read queries with derived totals, status sync, manual transitions |
-| Routers | `src/routes/*.js` | HTTP surface per module: auth, advances, liquidations, lookups, dashboard |
+| Entry point | `Program.cs` | Host setup: cookie authentication, static frontend, route groups, `--init-db` |
+| Config | `Config.cs` | Reads `.env`/environment once; resolves the repo root and DB path |
+| Connection | `Db.cs` | One SQLite connection per operation (WAL, foreign keys, busy timeout); schema check -> `503 DB_CONNECTION` |
+| Errors | `AppError.cs`, `ErrorHandling.cs` | `AppError` and the single error-envelope writer; SQLite constraint translation |
+| Validation | `Validation.cs` | `Clean(body, rules)`, `ParseId`, strict ISO `IsDate` |
+| Service | `AdvanceService.cs` | Advance queries with derived totals, status sync, manual transitions |
+| Routers | `AuthRoutes.cs`, `AdvanceRoutes.cs`, `LiquidationRoutes.cs`, `LookupRoutes.cs`, `DashboardRoutes.cs` | HTTP surface per module |
+| Setup | `DbInit.cs` | `--init-db` / `--reset`: schema, seed and the bcrypt admin user |
+
+Node reference (`backend-node/`): `server.js` (entry), `src/app.js` (app factory), `src/config.js`,
+`src/db.js`, `src/errors.js`, `src/validate.js`, `src/middleware.js`,
+`src/services/advanceService.js` and `src/routes/*.js` mirror the same layers.
 
 ### Request lifecycle
 
