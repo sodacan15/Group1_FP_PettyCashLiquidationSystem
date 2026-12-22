@@ -11,6 +11,7 @@ function notFound(req, res, next) {
 
 // Central error handler: maps SQLite constraint errors to friendly 409/400 messages.
 function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-vars
+  if (res.headersSent) return next(err);
   if (err.type === 'entity.parse.failed') err = new AppError(400, 'Malformed JSON body.', 'BAD_JSON');
   if (err.code && String(err.code).startsWith('SQLITE_CONSTRAINT')) {
     const m = /UNIQUE constraint failed: (\w+)\.(\w+)/.exec(err.message);

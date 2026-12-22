@@ -8,7 +8,14 @@ const config = require('../src/config');
 
 const reset = process.argv.includes('--reset');
 fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
-if (reset && fs.existsSync(config.dbPath)) fs.unlinkSync(config.dbPath);
+if (reset) {
+  // Remove the database together with its WAL side files, otherwise a stale
+  // -wal/-shm pair can be replayed into the freshly created database.
+  for (const suffix of ['', '-wal', '-shm']) {
+    const file = config.dbPath + suffix;
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+  }
+}
 
 const db = new Database(config.dbPath);
 db.pragma('foreign_keys = ON');
