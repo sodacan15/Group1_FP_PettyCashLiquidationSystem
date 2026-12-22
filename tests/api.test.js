@@ -30,7 +30,11 @@ test.before(async () => {
   base = `http://localhost:${server.address().port}`;
   await api('POST', '/api/auth/login', { username: 'admin', password: 'Admin@123' });
 });
-test.after(() => { server.close(); closeDb(); fs.rmSync(dbFile, { force: true }); });
+test.after(async () => {
+  await new Promise((resolve) => server.close(resolve));
+  closeDb();
+  for (const suffix of ['', '-wal', '-shm']) fs.rmSync(dbFile + suffix, { force: true });
+});
 
 test('rejects unauthenticated and bad login', async () => {
   const saved = cookie; cookie = '';
@@ -44,6 +48,10 @@ test('advance validation: required, positive amount, bad department, duplicate v
   assert.strictEqual(r.status, 400); assert.ok(r.body.error.fields.voucher_no);
   r = await api('POST', '/api/advances', { voucher_no: 'T-1', department_id: 1, custodian: 'A', purpose: 'p', amount: -5, date_issued: '2026-12-10' });
   assert.strictEqual(r.status, 400); assert.ok(r.body.error.fields.amount);
+  r = await api('POST', '/api/advances', { voucher_no: 'T-1', department_id: 1, custodian: 'A', purpose: 'p', amount: 2000000, date_issued: '2026-12-10' });
+  assert.strictEqual(r.status, 400); assert.ok(r.body.error.fields.amount);
+  r = await api('POST', '/api/advances', { voucher_no: 'T-1', department_id: 1, custodian: 'A', purpose: 'p', amount: 100, date_issued: '2026-02-31' });
+  assert.strictEqual(r.status, 400); assert.ok(r.body.error.fields.date_issued);
   r = await api('POST', '/api/advances', { voucher_no: 'T-1', department_id: 999, custodian: 'A', purpose: 'p', amount: 100, date_issued: '2026-12-10' });
   assert.ok(r.body.error.fields.department_id);
   r = await api('POST', '/api/advances', { voucher_no: 'PCV-2026-001', department_id: 1, custodian: 'A', purpose: 'p', amount: 100, date_issued: '2026-12-10' });
@@ -110,7 +118,16 @@ test('dashboard totals reconcile', async () => {
 
 test('DB connection error returns 503', async () => {
   closeDb();
-  require('../src/config').dbPath = '/etc/hostname/x.db'; // path under a regular file: cannot be opened
-  const r = await api('GET', '/api/health');
-  assert.strictEqual(r.status, 503);
+  // Point the DB path under a regular file: the parent "directory" can never be
+  // created, on any OS, so opening the database must fail.
+  const blocker = path.join(os.tmpdir(), `pcl-blocker-${Date.now()}`);
+  fs.writeFileSync(blocker, 'not a directory');
+  require('../src/config').dbPath = path.join(blocker, 'x.db');
+  try {
+    const r = await api('GET', '/api/health');
+    assert.strictEqual(r.status, 503);
+    assert.strictEqual(r.body.error.code, 'DB_CONNECTION');
+  } finally {
+    fs.rmSync(blocker, { force: true });
+  }
 });
