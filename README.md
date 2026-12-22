@@ -1,3 +1,5 @@
+<p align="center"><img src="public/assets/logo.svg" alt="PettyCash logo" width="84" height="84"></p>
+
 # Departmental Petty Cash & Expense Liquidation System
 
 A web-based system that lets a department issue petty cash advances, record the expenses
