@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <filter id="pc-blur" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="110"/>
+    </filter>
+  </defs>
+  <rect width="1440" height="900" fill="#F5F8F7"/>
+  <g filter="url(#pc-blur)">
+    <ellipse cx="240" cy="180" rx="430" ry="300" fill="#8BE8CB" opacity=".62"/>
+    <ellipse cx="1230" cy="140" rx="390" ry="280" fill="#888DA7" opacity=".46"/>
+    <ellipse cx="1330" cy="740" rx="430" ry="310" fill="#9C7A97" opacity=".42"/>
+    <ellipse cx="460" cy="820" rx="430" ry="290" fill="#7EA2AA" opacity=".40"/>
+    <ellipse cx="740" cy="420" rx="380" ry="260" fill="#8BE8CB" opacity=".30"/>
+  </g>
+</svg>
