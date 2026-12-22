@@ -99,3 +99,6 @@ behind the whole app (`.page-bg`) and fully on the login hero panel.
 | `fig-12-validation-errors.png` | Field-level validation errors |
 | `fig-13-business-rule-errors.png` | Over-liquidation error |
 | `fig-14-db-connection-error.png` | Database connection error on login |
+| `fig-15-github-branches.png` | GitHub branches: `main`, `dev` and the feature branches |
+| `fig-16-github-commits.png` | Commit history with per-feature merge commits |
+| `fig-17-github-pull-requests.png` | Pull requests (open and merged) |
