@@ -64,3 +64,6 @@ LiquidationRoutes.Map(api);
 LookupRoutes.Map(api);
 
 app.Run();
+
+// Exposed so the integration tests can boot the app with WebApplicationFactory.
+public partial class Program { }

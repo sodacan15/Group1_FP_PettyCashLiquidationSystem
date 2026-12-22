@@ -23,8 +23,8 @@ create / update / delete refreshes the tables immediately.
 
 ## Features
 
-- Login with session authentication (seeded administrator account), with a show/hide password
-  toggle and a Caps Lock warning
+- Login with cookie-session authentication (seeded administrator account), with a show/hide
+  password toggle and a Caps Lock warning
 - **Cash Advances** - create, view, search/filter, edit, delete; approve and reconcile workflow
 - **Expense Liquidations** - record, view, search/filter, edit, delete expenses against an approved advance
 - **Departments** and **Categories** - full CRUD with "in use" protection
@@ -39,82 +39,84 @@ create / update / delete refreshes the tables immediately.
 ```
 Browser (HTML + Bootstrap 5 + vanilla JS SPA)
         |  fetch() JSON over HTTP, session cookie
-Express.js REST API  (routes -> services -> validation -> error handler)
-        |  better-sqlite3 (parameterized SQL, transactions, FK constraints)
+ASP.NET Core REST API  (backend/)  <- primary backend
+        |  Microsoft.Data.Sqlite (parameterized SQL, transactions, FK constraints)
 SQLite database file  (db/petty_cash.db)
 ```
 
+A second, functionally equivalent implementation of the same REST API exists in
+[`backend-node/`](backend-node/README.md) (Node.js + Express), kept as a reference.
+
 | Layer | Technology |
 |---|---|
-| Frontend | HTML5, Bootstrap 5.3 (vendored), custom CSS, vanilla JavaScript |
-| Backend | Node.js 20+ (tested on 24), Express 4, express-session, bcryptjs, dotenv |
-| Database | SQLite 3 via better-sqlite3 (no separate DB server to install) |
-| Testing | Node built-in test runner (`node:test`) |
+| Backend (main) | C# on ASP.NET Core (.NET 10), cookie authentication, BCrypt.Net-Next, Microsoft.Data.Sqlite |
+| Backend (reference) | Node.js 20+, Express 4, express-session, bcryptjs, dotenv |
+| Frontend | HTML5, Bootstrap 5.3 (vendored), custom CSS theme, vanilla JavaScript |
+| Database | SQLite 3 - no separate database server |
+| Testing | xUnit integration tests (`backend-tests/`); Node built-in test runner for the reference backend |
 
 ### Folder structure
 
 ```
 .
-├── server.js                  # entry point (HTTP server + graceful shutdown)
-├── package.json
-├── .env.example               # configuration template
-├── db/
-│   ├── schema.sql             # tables, constraints, indexes
-│   ├── seed.sql               # sample departments, categories, advances, liquidations
-│   └── init.js                # creates DB, loads schema + seed + admin user
-├── src/
-│   ├── app.js                 # Express app factory (session, static files, routers)
-│   ├── config.js  db.js  errors.js  validate.js  middleware.js
-│   ├── routes/                # auth, advances, liquidations, lookups, dashboard
-│   └── services/advanceService.js   # balance & status rules
-├── public/
-│   ├── index.html             # login view + app shell
-│   ├── css/styles.css         # Bootstrap theme built on the project palette
-│   ├── js/app.js              # SPA logic
-│   ├── assets/                # SVG logo and background
-│   └── vendor/bootstrap/      # Bootstrap 5.3 (works offline)
-├── tests/api.test.js          # integration tests
-└── docs/                      # documentation, screenshots, Git workflow
+├── backend/                   # C# ASP.NET Core backend (main)
+│   ├── Program.cs             # app setup: auth, static frontend, routes
+│   ├── Config.cs  Db.cs  AppError.cs  ErrorHandling.cs  Json.cs  Validation.cs
+│   ├── AdvanceService.cs      # balance & status business rules
+│   ├── AuthRoutes.cs  AdvanceRoutes.cs  LiquidationRoutes.cs  LookupRoutes.cs  DashboardRoutes.cs
+│   ├── DbInit.cs              # --init-db / --reset
+│   └── PettyCash.Api.csproj
+├── backend-tests/             # xUnit integration tests for the C# backend
+├── backend-node/              # Node.js + Express implementation (reference)
+│   ├── server.js  package.json  init-db.js
+│   ├── src/                   # routes, services, middleware
+│   └── tests/api.test.js
+├── public/                    # frontend: index.html, css, js, assets, Bootstrap
+├── db/                        # schema.sql, seed.sql, petty_cash.db
+├── docs/                      # documentation, screenshots, DOCX
+├── PettyCash.slnx             # .NET solution (backend + tests)
+├── README.md  AGENTS.md  LICENSE
 ```
 
 ## Setup & Installation
 
-**Prerequisites:** [Node.js](https://nodejs.org) 20 or newer and Git.
+**Prerequisites:** [.NET SDK 10](https://dotnet.microsoft.com) or newer (Node.js 20+ only if you
+want to run the reference backend).
 
 ```bash
 # 1. Clone
 git clone <PUBLIC-REPO-URL>
 cd Group1_FP_PettyCashLiquidationSystem
 
-# 2. Install dependencies
-npm install
+# 2. Configure the environment (optional - sensible defaults exist)
+cp .env.example .env          # Windows: copy .env.example .env
 
-# 3. Configure environment
-cp .env.example .env          # Windows CMD/PowerShell: copy .env.example .env
-# edit .env if you want a different port, DB path or admin password
+# 3. Create the database (tables + sample data + admin account)
+dotnet run --project backend -- --init-db
+# use `--init-db --reset` to wipe and rebuild
 
-# 4. Create the database (tables + sample data + admin account)
-npm run db:init               # use `npm run db:reset` to wipe and rebuild
-
-# 5. Run
-npm start                     # then open http://localhost:3000
+# 4. Run
+dotnet run --project backend        # then open http://localhost:3000
 ```
 
-**Default login:** `admin` / `Admin@123` (change `ADMIN_PASSWORD` in `.env` *before* running `db:init`).
+**Default login:** `admin` / `Admin@123` (change `ADMIN_PASSWORD` in `.env` *before* initializing
+the database).
 
 ### Other commands
 
 | Command | Purpose |
 |---|---|
-| `npm run dev` | Start with auto-restart on file changes |
-| `npm run db:reset` | Delete and recreate the database with seed data |
-| `npm test` | Run the automated API tests (uses a temporary database) |
+| `dotnet test` | Run the xUnit integration tests (from the repo root) |
+| `dotnet build` | Build the backend and tests |
+| `dotnet run --project backend -- --init-db --reset` | Delete and recreate the database with seed data |
+| `cd backend-node; npm install; npm start` | Run the Node/Express reference backend |
+| `cd backend-node; npm test` | Run the Node integration tests |
 
 ### Troubleshooting
 
-- **"Database connection error ... Schema missing"** - run `npm run db:init`.
-- **Port already in use** - change `PORT` in `.env`.
-- **`better-sqlite3` install fails** - use a current Node LTS release (20/22/24) and re-run `npm install`.
+- **"Database connection error ... Schema missing"** - run `dotnet run --project backend -- --init-db`.
+- **Port already in use** - change `PORT` in `.env` (both backends default to 3000).
+- **`dotnet` not found** - install the .NET SDK 10.
 
 ## Business Rules (summary)
 
@@ -142,15 +144,16 @@ Full request/response reference: [`docs/API.md`](docs/API.md).
 
 | Document | Contents |
 |---|---|
+| [`backend/README.md`](backend/README.md) | C# backend: structure, database setup, parity notes |
+| [`backend-node/README.md`](backend-node/README.md) | Node reference backend |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Layers, request flow, error handling, security notes, limitations |
 | [`docs/API.md`](docs/API.md) | Complete REST API reference with examples and error codes |
 | [`docs/DATABASE.md`](docs/DATABASE.md) | Schema, relationships, derived values and status workflow |
 | [`docs/UI_GUIDE.md`](docs/UI_GUIDE.md) | Design system: palette, logo concept, components, accessibility |
-| [`csharp/README.md`](csharp/README.md) | C# (ASP.NET Core) backend serving the same API |
 | [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md) | Branching model and PR workflow |
 | [`docs/Group1_FP_PettyCashLiquidationSystem.docx`](docs/Group1_FP_PettyCashLiquidationSystem.docx) | Final project documentation + user manual |
 | [`AGENTS.md`](AGENTS.md) | Project notebook for AI coding agents |
 
 ## License
 
-MIT - for academic use.
+MIT - for academic use. See [`LICENSE`](LICENSE).

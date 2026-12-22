@@ -13,7 +13,7 @@ function createApp() {
     cookie: { httpOnly: true, sameSite: 'lax', maxAge: 1000 * 60 * 60 * 8 }
   }));
 
-  app.use(express.static(path.join(__dirname, '..', 'public')));
+  app.use(express.static(path.join(__dirname, '..', '..', 'public')));
 
   app.get('/api/health', (req, res) => {
     require('./db').getDb();
