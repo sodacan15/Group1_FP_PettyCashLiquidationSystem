@@ -4,8 +4,8 @@
   "description": "Departmental Petty Cash & Expense Liquidation System - Group 1 Final Project",
   "main": "server.js",
   "scripts": {
-    "db:init": "node db/init.js",
-    "db:reset": "node db/init.js --reset",
+    "db:init": "node init-db.js",
+    "db:reset": "node init-db.js --reset",
     "start": "node server.js",
     "dev": "node --watch server.js",
     "test": "node --test tests/api.test.js"

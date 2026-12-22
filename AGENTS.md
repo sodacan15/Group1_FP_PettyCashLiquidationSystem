@@ -17,57 +17,76 @@ Authoritative context for working on this repository. Verified against the code 
 
 ## 2. Tech stack (do not swap without being asked)
 
-- Node.js >= 20 (developed/tested on 24), CommonJS modules (`require`), no TypeScript, no build step
-- Express 4.21, express-session (memory store), bcryptjs, dotenv
-- SQLite via **better-sqlite3** (synchronous API; WAL mode; `foreign_keys = ON`)
-- Frontend: HTML + **Bootstrap 5.3** (vendored in `public/vendor/`) + vanilla JS + a custom CSS theme in `public/`; no build step. Design system: `docs/UI_GUIDE.md`.
+Primary backend - C# (in `backend/`):
+- .NET 10 / ASP.NET Core minimal APIs, C#, nullable enabled; solution `PettyCash.slnx`
+- Microsoft.Data.Sqlite (WAL mode; `foreign_keys = ON`), BCrypt.Net-Next, cookie authentication
+- Tests: xUnit + `Microsoft.AspNetCore.Mvc.Testing` in `backend-tests/`
+
+Reference backend - Node.js (in `backend-node/`):
+- Node.js >= 20, CommonJS modules (`require`), Express 4.21, express-session (memory store), bcryptjs, dotenv
+- SQLite via better-sqlite3 (synchronous API)
 - Tests: Node built-in runner (`node:test`) with global `fetch`
+
+Frontend (shared, in `public/`):
+- HTML + **Bootstrap 5.3** (vendored in `public/vendor/`) + vanilla JS + a custom CSS theme; no build step. Design system: `docs/UI_GUIDE.md`.
 
 ## 3. Commands
 
+C# (main backend, from the repo root):
+
+```powershell
+dotnet run --project backend                 # http://localhost:3000   (PORT in .env)
+dotnet run --project backend -- --init-db    # create schema + seed + admin (add --reset to wipe)
+dotnet build
+dotnet test                                 # xUnit integration tests
+```
+
+Node reference backend (from `backend-node/`):
+
 ```bash
 npm install
-cp .env.example .env
-npm run db:init      # create schema + seed + admin user (idempotent: INSERT OR IGNORE)
-npm run db:reset     # delete the DB file and rebuild
-npm start            # http://localhost:3000   (PORT in .env)
-npm run dev          # node --watch
+npm run db:init      # uses ../db/schema.sql and ../db/seed.sql
+npm start            # http://localhost:3000
 npm test             # node --test tests/api.test.js
 ```
 
 Gotchas:
-- The test script names the **file**, not the `tests/` directory (Node 22 treats a directory as a module path and fails).
-- `better-sqlite3` v12 is required for Node 24 prebuilds; v11 has no Node 24 binary and the native build fails.
-- `db:reset` also removes `-wal`/`-shm` side files; keep that behaviour when editing `db/init.js`.
-- Admin credentials come from `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`) **only at `db:init` time**. Because the insert is `OR IGNORE`, changing the password later has no effect on an existing DB - use `db:reset`.
+- Both backends default to port 3000 - run only one at a time or change `PORT`.
+- Admin credentials come from `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`) **only at init time**. Because the insert is `OR IGNORE`, changing the password later has no effect on an existing DB - use the reset command.
 - Default login: `admin` / `Admin@123`.
-- Env vars: `PORT`, `NODE_ENV`, `DB_PATH` (default `./db/petty_cash.db`), `SESSION_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`.
+- Env vars: `PORT`, `NODE_ENV`, `DB_PATH` (default `db/petty_cash.db`), `SESSION_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`.
 
 ## 4. File map
 
 ```
-server.js                      starts Express on config.port
-db/schema.sql                  tables, CHECKs, FKs, indexes
+backend/                       C# ASP.NET Core backend (MAIN)
+backend/Program.cs             app setup: cookie auth, static frontend, route mounting
+backend/Config.cs              env/.env config, repo-root discovery
+backend/Db.cs                  SQLite connections + query helpers (WAL, FKs)
+backend/AppError.cs            AppError(status, message, code, fields)
+backend/ErrorHandling.cs       central error handler + SQLite constraint translation
+backend/Json.cs                request body parsing
+backend/Validation.cs          Clean(body, rules), ParseId(), IsDate()
+backend/AdvanceService.cs      GetAdvance, ListAdvances, SyncStatus, ChangeStatus, Round2
+backend/AuthRoutes.cs          login / logout / me
+backend/AdvanceRoutes.cs       cash advance CRUD + PATCH status
+backend/LiquidationRoutes.cs   liquidation CRUD + advance checks
+backend/LookupRoutes.cs        departments + categories CRUD
+backend/DashboardRoutes.cs     totals / by status / by department
+backend/DbInit.cs              --init-db / --reset setup
+backend-tests/                 xUnit integration tests (WebApplicationFactory)
+backend-node/                  Node/Express reference implementation (same REST API)
+backend-node/server.js         starts Express on config.port
+backend-node/init-db.js        runs schema+seed, inserts hashed admin; --reset deletes DB first
+backend-node/src/              config, db, errors, validate, middleware, app, routes, services
+backend-node/tests/api.test.js integration tests on a temp DB
+db/schema.sql                  tables, CHECKs, FKs, indexes (shared by both backends)
 db/seed.sql                    sample departments, categories, 3 advances, 2 liquidations
-db/init.js                     runs schema+seed, inserts hashed admin; --reset deletes DB first
-src/config.js                  env -> config object (dbPath resolved absolute)
-src/db.js                      getDb() lazy singleton, closeDb(); wraps open failures in AppError 503
-src/errors.js                  AppError(status, message, code, fields)
-src/validate.js                clean(body, rules), parseId(), isDate()
-src/middleware.js              requireAuth, notFound, errorHandler
-src/app.js                     createApp(): session, static, routers; exported (tests use it)
-src/services/advanceService.js getAdvance, listAdvances, syncStatus, changeStatus, round2
-src/routes/auth.js             login / logout / me
-src/routes/advances.js         cash advance CRUD + PATCH status
-src/routes/liquidations.js     liquidation CRUD + advance checks
-src/routes/lookups.js          factory producing departments + categories routers
-src/routes/dashboard.js        totals / by status / by department
 public/index.html              login view, app shell, modal root, toast
 public/css/styles.css          Bootstrap theme (palette tokens; status badge classes use the exact status text)
-public/js/app.js              SPA logic
-public/assets/                logo.svg (also favicon), bg-aurora.svg
-public/vendor/bootstrap/      Bootstrap 5.3 CSS + JS bundle (offline)
-tests/api.test.js              integration tests on a temp DB
+public/js/app.js               SPA logic
+public/assets/                 logo.svg (also favicon), bg-aurora.svg
+public/vendor/bootstrap/       Bootstrap 5.3 CSS + JS bundle (offline)
 docs/                          GIT_WORKFLOW.md, ARCHITECTURE.md, API.md, DATABASE.md, UI_GUIDE.md, DOCX documentation, screenshots/
 ```
 
@@ -85,7 +104,7 @@ Tables: `users`, `departments`, `categories`, `cash_advances`, `liquidations`.
 - Seed state: PCV-2026-001 (5,000.00, Partially Liquidated, 2,950.00 liquidated), PCV-2026-002 (3,000.00, Pending), PCV-2026-003 (2,000.00, Approved).
 - Runtime files `*.db`, `-wal`, `-shm` are git-ignored.
 
-## 6. Business rules (single source of truth: `advanceService.js`, `advances.js`, `liquidations.js`)
+## 6. Business rules (single source of truth: `backend/AdvanceService.cs`, `backend/AdvanceRoutes.cs`, `backend/LiquidationRoutes.cs`; the Node equivalents in `backend-node/src/` mirror them)
 
 **Status transitions**
 - New advance -> `Pending`.
@@ -134,11 +153,16 @@ Codes: `VALIDATION` 400, `INVALID_ID` 400, `BAD_JSON` 400, `CONSTRAINT` 400, `UN
 
 ## 8. Conventions
 
-- Route handlers are **synchronous** (better-sqlite3), so Express 4 catches thrown `AppError`s automatically. If you introduce `async` handlers you must wrap them or errors will hang requests.
-- Validate with `clean(req.body, RULES)`; add rules there rather than ad-hoc checks. Use `parseId` for every `:id`.
-- Always use parameterized SQL. The only interpolated identifiers are table/column names inside `lookups.js`, which come from hard-coded config, never from user input - keep it that way.
-- Throw `new AppError(status, message, code, fields?)`; never send error responses by hand.
-- Business logic that spans tables belongs in `services/`, not in the frontend.
+C# (main backend):
+- Minimal APIs; handlers read the body with `Json.ReadBody(ctx)` and validate with `Validation.Clean`.
+- Open one `Db.Open()` connection per request with `using`; pass `SqliteTransaction` through helpers for multi-statement writes.
+- Throw `AppError(status, message, code, fields)`; never write error responses by hand.
+- Keep the REST contract identical to the Node reference implementation.
+
+Node (reference backend):
+- Route handlers are **synchronous** (better-sqlite3), so Express 4 catches thrown `AppError`s automatically.
+- Validate with `clean(req.body, RULES)`; use `parseId` for every `:id`.
+- Always use parameterized SQL. The only interpolated identifiers are table/column names inside `lookups.js`/`LookupRoutes.cs`, which come from hard-coded config, never from user input - keep it that way.
 - Style: 2-space indent, single quotes, semicolons, CommonJS.
 
 ## 9. Frontend notes (`public/js/app.js`)
@@ -157,10 +181,14 @@ Codes: `VALIDATION` 400, `INVALID_ID` 400, `BAD_JSON` 400, `CONSTRAINT` 400, `UN
 
 ## 10. Testing
 
-`tests/api.test.js` (6 tests): auth, advance validation, full lifecycle (approve -> partial -> exceed -> liquidate -> status fallback on delete -> lock/delete rules), lookups CRUD/in-use, dashboard consistency, DB-connection 503.
-- Uses a temp DB (`DB_PATH` set before requiring the app; `db/init.js --reset` is run via `execFileSync`).
-- The 503 test closes the DB and points `config.dbPath` at a path under a regular file created in the OS temp dir - works on Windows and Unix alike.
-- **Not covered:** the browser UI. It was not browser-tested by the suite; run it manually after UI changes (the screenshots in `docs/screenshots/` are the manual evidence).
+C# (`dotnet test`, `backend-tests/ApiTests.cs`, 5 tests): auth/unauthenticated access, advance validation and field errors, the full lifecycle (create, approve, partial liquidation, over-liquidation, early date, amount-below-liquidated, full liquidation, delete/lock rules, bad transition), lookup duplicates and in-use protection, dashboard reconciliation.
+- Uses `WebApplicationFactory<Program>` with a temporary SQLite database (`DB_PATH` set per factory, `DbInit.Run(true)` seeding it).
+
+Node (`backend-node`, `npm test`, 6 tests): the same areas plus the 503 database-connection test.
+- Uses a temp DB (`DB_PATH` set before requiring the app; `init-db.js --reset` is run via `execFileSync`).
+- The 503 test points `config.dbPath` at a path under a regular file created in the OS temp dir - works on Windows and Unix alike.
+
+- **Not covered by either suite:** the browser UI. It was not browser-tested by the suites; run it manually after UI changes (the screenshots in `docs/screenshots/` are the manual evidence).
 
 ## 11. Git & submission requirements
 
@@ -182,7 +210,7 @@ Codes: `VALIDATION` 400, `INVALID_ID` 400, `BAD_JSON` 400, `CONSTRAINT` 400, `UN
 
 ## 13. Safe-change checklist
 
-1. Change schema -> update `db/schema.sql`, `seed.sql`, queries, validation, docs section 3.3, and run `npm run db:reset && npm test`.
-2. Change a rule -> update the route/service, a test, section 6 here, and docs section 4.
-3. Add an endpoint -> auth by default (mounted after `requireAuth`), validation via `clean`, tests, section 7 here.
-4. Never commit `.env`, `node_modules/` or `*.db`.
+1. Change schema -> update `db/schema.sql`, `seed.sql`, both backends' queries/validation, docs section 3.3, and run `dotnet test` and the Node tests.
+2. Change a rule -> update `backend/AdvanceService.cs` + routes (and the Node equivalents), an xUnit test and a Node test, section 6 here, and docs section 4.
+3. Add an endpoint -> implement in both backends (auth by default, validation via `Clean`), add tests, update section 7 here and `docs/API.md`.
+4. Never commit `.env`, `node_modules/`, `bin/`, `obj/` or `*.db`.
