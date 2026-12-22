@@ -17,10 +17,10 @@ Authoritative context for working on this repository. Verified against the code 
 
 ## 2. Tech stack (do not swap without being asked)
 
-- Node.js >= 18 (developed/tested on 22), CommonJS modules (`require`), no TypeScript, no build step
+- Node.js >= 20 (developed/tested on 24), CommonJS modules (`require`), no TypeScript, no build step
 - Express 4.21, express-session (memory store), bcryptjs, dotenv
 - SQLite via **better-sqlite3** (synchronous API; WAL mode; `foreign_keys = ON`)
-- Frontend: single HTML file + vanilla JS + CSS in `public/`; no framework, no bundler
+- Frontend: HTML + **Bootstrap 5.3** (vendored in `public/vendor/`) + vanilla JS + a custom CSS theme in `public/`; no build step. Design system: `docs/UI_GUIDE.md`.
 - Tests: Node built-in runner (`node:test`) with global `fetch`
 
 ## 3. Commands
@@ -37,6 +37,8 @@ npm test             # node --test tests/api.test.js
 
 Gotchas:
 - The test script names the **file**, not the `tests/` directory (Node 22 treats a directory as a module path and fails).
+- `better-sqlite3` v12 is required for Node 24 prebuilds; v11 has no Node 24 binary and the native build fails.
+- `db:reset` also removes `-wal`/`-shm` side files; keep that behaviour when editing `db/init.js`.
 - Admin credentials come from `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`) **only at `db:init` time**. Because the insert is `OR IGNORE`, changing the password later has no effect on an existing DB - use `db:reset`.
 - Default login: `admin` / `Admin@123`.
 - Env vars: `PORT`, `NODE_ENV`, `DB_PATH` (default `./db/petty_cash.db`), `SESSION_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`.
@@ -61,10 +63,12 @@ src/routes/liquidations.js     liquidation CRUD + advance checks
 src/routes/lookups.js          factory producing departments + categories routers
 src/routes/dashboard.js        totals / by status / by department
 public/index.html              login view, app shell, modal root, toast
-public/css/styles.css          styles (status badge classes use the exact status text)
+public/css/styles.css          Bootstrap theme (palette tokens; status badge classes use the exact status text)
 public/js/app.js              SPA logic
+public/assets/                logo.svg (also favicon), bg-aurora.svg
+public/vendor/bootstrap/      Bootstrap 5.3 CSS + JS bundle (offline)
 tests/api.test.js              integration tests on a temp DB
-docs/                          GIT_WORKFLOW.md, DOCX documentation, screenshots/
+docs/                          GIT_WORKFLOW.md, ARCHITECTURE.md, API.md, DATABASE.md, UI_GUIDE.md, DOCX documentation, screenshots/
 ```
 
 ## 5. Database
@@ -142,18 +146,21 @@ Codes: `VALIDATION` 400, `INVALID_ID` 400, `BAD_JSON` 400, `CONSTRAINT` 400, `UN
 - `api(method, url, body)` prefixes `/api`, throws `ApiError {status, code, fields}`; a 401 (except login) calls `showLogin()`.
 - `render()` reloads departments/categories then calls `views[state.view]()`. Views: `dashboard`, `advances`, `liquidations`, `departments`, `categories`.
 - "Real-time" behavior = after every mutation re-fetch from the API (`draw()` or `render()`); never mutate table data locally.
-- `formModal({title, fields, values, onSubmit})` maps `error.fields` to inline messages and shows `error.message` in an alert; `confirmBox()` is a Promise-based delete confirmation; `toast()` for results and non-form errors.
+- `formModal({title, fields, values, onSubmit, onMount})` maps `error.fields` to inline `.invalid-feedback` messages and shows `error.message` in an alert; `confirmBox()` is a Promise-based delete confirmation; `toast()` for results and non-form errors.
+- Modals are Bootstrap 5 components: `openModal(html)` builds the markup and shows it via `bootstrap.Modal`; `closeModal()` hides it; the modal root is cleared on `hidden.bs.modal`.
+- The login form has a password show/hide toggle (`#toggle-password`, `aria-pressed`) and a Caps Lock hint (`#caps-hint`, `aria-live`).
 - Always pass user-visible data through `esc()` (HTML escaping) - rows are built with template strings.
 - Status badge CSS classes equal the status text (`.badge.Pending`, `.badge.Partially\ Liquidated`, ...); adding a status requires CSS + schema CHECK + `TRANSITIONS`.
 - Status button mapping: approve -> `Approved`, reconcile -> `Reconciled`, reopen -> `Liquidated`.
 - Currency formatting: `en-PH` / PHP. Search inputs are debounced 250 ms.
+- Table rows use Bootstrap classes (`table table-hover table-striped`), voucher numbers render as `.voucher` pills, and buttons that would fail are disabled with an explanatory `title` (locked advance, advance with liquidations, in-use lookup).
 
 ## 10. Testing
 
 `tests/api.test.js` (6 tests): auth, advance validation, full lifecycle (approve -> partial -> exceed -> liquidate -> status fallback on delete -> lock/delete rules), lookups CRUD/in-use, dashboard consistency, DB-connection 503.
 - Uses a temp DB (`DB_PATH` set before requiring the app; `db/init.js --reset` is run via `execFileSync`).
-- The 503 test closes the DB and points `config.dbPath` at a path under a regular file (`/etc/hostname/x.db`) - this relies on a Unix-like OS; do not use `/proc/...` (hangs).
-- **Not covered:** the browser UI. It was not browser-tested; run it manually after UI changes.
+- The 503 test closes the DB and points `config.dbPath` at a path under a regular file created in the OS temp dir - works on Windows and Unix alike.
+- **Not covered:** the browser UI. It was not browser-tested by the suite; run it manually after UI changes (the screenshots in `docs/screenshots/` are the manual evidence).
 
 ## 11. Git & submission requirements
 
