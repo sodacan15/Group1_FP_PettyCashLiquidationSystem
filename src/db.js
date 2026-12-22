@@ -9,15 +9,18 @@ let db = null;
 
 function getDb() {
   if (db) return db;
+  let candidate = null;
   try {
     fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
-    db = new Database(config.dbPath);
-    db.pragma('foreign_keys = ON');
-    db.pragma('journal_mode = WAL');
-    const ok = db.prepare("SELECT name FROM sqlite_master WHERE name='cash_advances'").get();
+    candidate = new Database(config.dbPath);
+    candidate.pragma('foreign_keys = ON');
+    candidate.pragma('journal_mode = WAL');
+    const ok = candidate.prepare("SELECT name FROM sqlite_master WHERE name='cash_advances'").get();
     if (!ok) throw new Error('Schema missing. Run: npm run db:init');
+    db = candidate;
     return db;
   } catch (err) {
+    if (candidate) { try { candidate.close(); } catch { /* already closed */ } }
     db = null;
     throw new AppError(503, 'Database connection error: ' + err.message, 'DB_CONNECTION');
   }
